@@ -1,0 +1,158 @@
+{
+  "id": "dataset_a",
+  "name": "Dataset A — Cascading WAN Uplink Failure",
+  "description": "Single correlated network incident: physical uplink down on wan-edge-01 causes BGP neighbor teardown and reachability failure on dependent downstream devices.",
+  "expected_incidents": 1,
+  "topology": {
+    "site": "dc-east-lab-synthetic",
+    "nodes": [
+      {
+        "id": "isp-pe-01",
+        "label": "ISP PE Router",
+        "role": "external_peer",
+        "os": "IOS-XR",
+        "asn": 65100,
+        "mgmt_ip": "198.51.100.1",
+        "tier": 0
+      },
+      {
+        "id": "wan-edge-01",
+        "label": "WAN Edge 01",
+        "role": "wan_edge",
+        "os": "IOS-XE",
+        "asn": 65001,
+        "mgmt_ip": "10.0.0.1",
+        "tier": 1
+      },
+      {
+        "id": "core-rtr-01",
+        "label": "Core Router 01",
+        "role": "core_router",
+        "os": "IOS-XE",
+        "asn": 65001,
+        "mgmt_ip": "10.0.0.2",
+        "tier": 2
+      },
+      {
+        "id": "dist-sw-01",
+        "label": "Distribution SW 01",
+        "role": "distribution_switch",
+        "os": "NX-OS",
+        "mgmt_ip": "10.10.0.2",
+        "tier": 3
+      },
+      {
+        "id": "app-gw-01",
+        "label": "App Gateway 01",
+        "role": "app_gateway",
+        "os": "Linux",
+        "mgmt_ip": "10.10.20.10",
+        "tier": 4
+      },
+      {
+        "id": "mgmt-sw-01",
+        "label": "Mgmt Switch 01",
+        "role": "mgmt_switch",
+        "os": "NX-OS",
+        "mgmt_ip": "10.20.0.2",
+        "tier": 3
+      },
+      {
+        "id": "dns-srv-01",
+        "label": "Internal DNS 01",
+        "role": "dns_server",
+        "os": "Linux",
+        "mgmt_ip": "10.20.0.53",
+        "tier": 4
+      }
+    ],
+    "links": [
+      {
+        "id": "LNK-01",
+        "source": "wan-edge-01",
+        "source_interface": "TenGigE0/0/0",
+        "target": "isp-pe-01",
+        "target_interface": "TenGigE0/1/0",
+        "type": "wan_uplink",
+        "routing": "eBGP AS65001<->AS65100 (198.51.100.2/30 <-> 198.51.100.1/30)"
+      },
+      {
+        "id": "LNK-02",
+        "source": "core-rtr-01",
+        "source_interface": "TenGigE0/0/1",
+        "target": "wan-edge-01",
+        "target_interface": "TenGigE0/0/1",
+        "type": "core_transit",
+        "routing": "OSPF Area 0 + Default Route 0.0.0.0/0 via wan-edge-01"
+      },
+      {
+        "id": "LNK-03",
+        "source": "dist-sw-01",
+        "source_interface": "Eth1/1",
+        "target": "core-rtr-01",
+        "target_interface": "TenGigE0/0/2",
+        "type": "distribution_uplink",
+        "routing": "OSPF Area 0; external traffic transits core-rtr-01 -> wan-edge-01"
+      },
+      {
+        "id": "LNK-04",
+        "source": "app-gw-01",
+        "source_interface": "eth0",
+        "target": "dist-sw-01",
+        "target_interface": "Eth1/12",
+        "type": "access",
+        "routing": "Default gateway 10.10.20.1 on dist-sw-01; depends on WAN uplink for external APIs"
+      },
+      {
+        "id": "LNK-05",
+        "source": "mgmt-sw-01",
+        "source_interface": "Eth1/1",
+        "target": "core-rtr-01",
+        "target_interface": "TenGigE0/0/3",
+        "type": "mgmt_uplink",
+        "routing": "Internal management VLAN 10 (10.20.0.0/24); local services independent of WAN"
+      },
+      {
+        "id": "LNK-06",
+        "source": "dns-srv-01",
+        "source_interface": "eth0",
+        "target": "mgmt-sw-01",
+        "target_interface": "Eth1/8",
+        "type": "mgmt_access",
+        "routing": "Authoritative internal zone corp.synthetic (10.20.0.53/24); independent of WAN uplink"
+      }
+    ]
+  },
+  "alerts": [
+    {
+      "alert_id": "ALT-101",
+      "timestamp": "2026-12-28T06:30:02Z",
+      "device": "wan-edge-01",
+      "interface": "TenGigE0/0/0",
+      "severity": "critical",
+      "category": "uplink_down",
+      "code": "%LINK-3-UPDOWN",
+      "message": "Interface TenGigE0/0/0 (WAN uplink to isp-pe-01) changed state to down; physical carrier loss (Rx LOS detected)."
+    },
+    {
+      "alert_id": "ALT-102",
+      "timestamp": "2026-12-28T06:30:09Z",
+      "device": "wan-edge-01",
+      "interface": "TenGigE0/0/0",
+      "severity": "high",
+      "category": "bgp_neighbor_down",
+      "code": "%BGP-5-ADJCHANGE",
+      "message": "BGP neighbor 198.51.100.1 (isp-pe-01, AS 65100) Down — Interface flap / loss of directly connected peer on TenGigE0/0/0. Default route withdrawn from core-rtr-01."
+    },
+    {
+      "alert_id": "ALT-103",
+      "timestamp": "2026-12-28T06:30:24Z",
+      "device": "app-gw-01",
+      "interface": "eth0",
+      "severity": "high",
+      "category": "reachability_failure",
+      "code": "SLA-PROBE-FAIL",
+      "message": "External reachability failure (100% packet loss over 3 consecutive probes) from dependent devices app-gw-01 and dist-sw-01 to external gateway 203.0.113.10; traceroute terminates at core-rtr-01 with no default route via wan-edge-01."
+    }
+  ]
+}

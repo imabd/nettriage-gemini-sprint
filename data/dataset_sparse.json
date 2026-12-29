@@ -1,0 +1,67 @@
+{
+  "id": "dataset_sparse",
+  "name": "Edge Case — Sparse / Missing Evidence",
+  "description": "Ambiguous symptom alert with missing upstream device telemetry to verify honest low-confidence and missing-evidence reporting.",
+  "expected_incidents": 1,
+  "topology": {
+    "site": "branch-west-lab-synthetic",
+    "nodes": [
+      {
+        "id": "branch-gw-01",
+        "label": "Branch GW 01",
+        "role": "wan_edge",
+        "os": "IOS-XE",
+        "mgmt_ip": "10.50.0.1",
+        "tier": 1
+      },
+      {
+        "id": "branch-sw-01",
+        "label": "Branch SW 01",
+        "role": "distribution_switch",
+        "os": "NX-OS",
+        "mgmt_ip": "10.50.0.2",
+        "tier": 2
+      },
+      {
+        "id": "pos-host-01",
+        "label": "POS Host 01",
+        "role": "app_gateway",
+        "os": "Linux",
+        "mgmt_ip": "10.50.10.25",
+        "tier": 3
+      }
+    ],
+    "links": [
+      {
+        "id": "LNK-B1",
+        "source": "branch-sw-01",
+        "source_interface": "Eth1/1",
+        "target": "branch-gw-01",
+        "target_interface": "Gi0/0/1",
+        "type": "distribution_uplink",
+        "routing": "Default route via branch-gw-01"
+      },
+      {
+        "id": "LNK-B2",
+        "source": "pos-host-01",
+        "source_interface": "eth0",
+        "target": "branch-sw-01",
+        "target_interface": "Eth1/10",
+        "type": "access",
+        "routing": "Access VLAN 10"
+      }
+    ]
+  },
+  "alerts": [
+    {
+      "alert_id": "ALT-901",
+      "timestamp": "2026-12-28T06:45:00Z",
+      "device": "pos-host-01",
+      "interface": "eth0",
+      "severity": "medium",
+      "category": "latency_spike",
+      "code": "APP-LATENCY-WARN",
+      "message": "Intermittent HTTP timeout reported by pos-host-01 when calling external payment sandbox; no interface errors, routing logs, or upstream telemetry collected from branch-sw-01 or branch-gw-01."
+    }
+  ]
+}
