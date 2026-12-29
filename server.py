@@ -26,6 +26,7 @@ from backend.gemini_client import (  # noqa: E402
     run_gemini_triage,
 )
 from backend.schema import InputValidationError, validate_triage_input  # noqa: E402
+from backend.fixture_demo import fixture_health, fixture_triage  # noqa: E402
 
 DATASET_FILES = ("dataset_a.json", "dataset_b.json", "dataset_sparse.json")
 MAX_REQUEST_BYTES = 512 * 1024  # 512 KB limit for synthetic payloads
@@ -56,6 +57,7 @@ class NetTriageServer(ThreadingHTTPServer):
         super().__init__(server_address, RequestHandlerClass)
         self.triage_runner = triage_runner or run_gemini_triage
         self.hosted = hosted
+        self.offline_fixtures = hosted and os.environ.get('NETTRIAGE_OFFLINE_FIXTURES') == '1'
         self.hosted_lock = threading.Lock()
         self.hosted_cache: Dict[str, Dict[str, Any]] = {}
         # The public demo accepts only the three built-in requests, caches success
@@ -75,6 +77,8 @@ class NetTriageServer(ThreadingHTTPServer):
                 http_status=400,
             )
         dataset_id = canonical["id"]
+        if self.offline_fixtures:
+            return fixture_triage(validated_input)
         with self.hosted_lock:
             if dataset_id in self.hosted_cache:
                 return self.hosted_cache[dataset_id]
@@ -151,7 +155,7 @@ class NetTriageRequestHandler(BaseHTTPRequestHandler):
 
         if path == "/api/health":
             try:
-                model_info = resolve_active_model()
+                model_info = fixture_health() if self.server.offline_fixtures else resolve_active_model()
             except GeminiClientError as exc:
                 model_info = {
                     "active_model": "gemini-4-neon",
@@ -166,6 +170,7 @@ class NetTriageRequestHandler(BaseHTTPRequestHandler):
                     "status": "ok",
                     "local_only": not self.server.hosted,
                     "hosted_demo": self.server.hosted,
+                    "offline_fixture": self.server.offline_fixtures,
                     "synthetic_only": True,
                     **model_info,
                 },
@@ -271,7 +276,7 @@ def main() -> None:
     hosted = os.environ.get("NETTRIAGE_HOSTED") == "1" or bool(os.environ.get("K_SERVICE"))
     host = "0.0.0.0" if hosted else "127.0.0.1"
     server = create_server(host=host, port=port, hosted=hosted)
-    model_info = resolve_active_model()
+    model_info = fixture_health() if server.offline_fixtures else resolve_active_model()
     print(f"NetTriage server running at http://{host}:{port}")
     print(
         f"  Synthetic-only {'hosted demo' if hosted else 'local mode'} | API key configured: {model_info['api_key_configured']} | "

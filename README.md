@@ -79,3 +79,15 @@ Visit `http://localhost:8080`. In either local or hosted mode, use Demo A and
 click **Run Gemini 4 Triage** to locate the WAN failure, then Demo B to verify
 the DNS outage stays separate. Sparse Evidence demonstrates calibrated uncertainty.
 A successful API generation is required; no offline triage result is substituted.
+
+
+## Offline acceptance-fixture demonstration
+
+The default and normal mode uses the Gemini API; API errors remain explicit. If
+live Gemini quota is unavailable, an operator may explicitly set
+`NETTRIAGE_OFFLINE_FIXTURES=1` **only** with hosted mode. This runs the pre-existing,
+hand-authored acceptance-test response fixtures through the real schema/evidence/
+command validator. It does not call Gemini, does not represent that inference
+occurred, and supports only the fixed synthetic datasets. The screen and copied
+reports label every result OFFLINE TEST FIXTURE — not a live Gemini response.
+Disable this flag to use real Gemini when eligible quota is available.
