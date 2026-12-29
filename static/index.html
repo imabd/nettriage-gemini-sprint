@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetTriage — From Alert Flood to First Action</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Operations Header -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
+            <circle cx="14" cy="6" r="3" stroke="currentColor" stroke-width="2" />
+            <circle cx="6" cy="21" r="3" stroke="currentColor" stroke-width="2" />
+            <circle cx="22" cy="21" r="3" stroke="currentColor" stroke-width="2" />
+            <path d="M12.3 8.5L7.7 18.3M15.7 8.5L20.3 18.3M9 21H19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">NetTriage</h1>
+          <p class="brand-subtitle">From Alert Flood to First Action • AI Network Incident Triage</p>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <span class="safety-badge" title="Local loopback only. Synthetic datasets only. Never connects to production devices.">
+          <span class="dot dot-safe"></span>
+          LOCAL SYNTHETIC • READ-ONLY
+        </span>
+
+        <div class="model-picker">
+          <label for="modelSelect" class="sr-only">Gemini 4 Model</label>
+          <span class="model-label">Model</span>
+          <select id="modelSelect" class="select-input" aria-label="Select Gemini 4 Model"></select>
+        </div>
+
+        <div id="apiStatusPill" class="status-pill status-checking">
+          <span class="dot"></span>
+          <span id="apiStatusText">Checking Gemini 4...</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Dataset Switcher & Action Bar -->
+    <section class="control-bar" aria-label="Dataset and Triage Controls">
+      <div class="dataset-tabs" id="datasetButtons" role="tablist" aria-label="Synthetic Demo Datasets"></div>
+
+      <div class="action-group">
+        <button id="toggleEditorBtn" type="button" class="btn btn-secondary">
+          Inspect / Edit Synthetic JSON
+        </button>
+        <button id="runTriageBtn" type="button" class="btn btn-primary">
+          <span id="runBtnLabel">Run Gemini 4 Triage</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Dataset Context Strip -->
+    <div id="datasetMetaBar" class="meta-strip"></div>
+
+    <!-- Collapsible Custom Synthetic JSON Drawer -->
+    <section id="jsonEditorDrawer" class="editor-drawer hidden" aria-label="Synthetic Payload Editor">
+      <div class="editor-header">
+        <div>
+          <h2>Synthetic Alerts &amp; Topology Payload (JSON)</h2>
+          <p class="muted">Edit or paste synthetic alerts and topology JSON. Credentials and live execution fields are rejected server-side.</p>
+        </div>
+        <div class="editor-actions">
+          <button id="formatJsonBtn" type="button" class="btn btn-ghost">Format JSON</button>
+          <button id="applyJsonBtn" type="button" class="btn btn-secondary">Apply to Topology &amp; Timeline</button>
+        </div>
+      </div>
+      <textarea id="payloadTextarea" class="json-textarea" spellcheck="false" aria-label="Synthetic JSON payload"></textarea>
+      <div id="editorError" class="inline-error hidden"></div>
+    </section>
+
+    <!-- Honest API Error / Degraded Mode Banner -->
+    <section id="errorBanner" class="alert-banner alert-banner-error hidden" role="alert"></section>
+
+    <!-- Guardrail / Validation Warning Banner -->
+    <section id="warningBanner" class="alert-banner alert-banner-warn hidden" role="status"></section>
+
+    <!-- Executive KPI Strip -->
+    <section class="kpi-grid" aria-label="Triage Summary Metrics">
+      <article class="kpi-card">
+        <span class="kpi-label">Incident Count</span>
+        <div class="kpi-value-row">
+          <strong id="kpiIncidents" class="kpi-value">—</strong>
+          <span id="kpiCompression" class="kpi-sub">Awaiting triage</span>
+        </div>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Affected Devices</span>
+        <div class="kpi-value-row">
+          <strong id="kpiDevicesCount" class="kpi-value">—</strong>
+          <div id="kpiDevicesChips" class="chip-list compact"></div>
+        </div>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Peak Severity</span>
+        <div class="kpi-value-row">
+          <span id="kpiSeverity" class="severity-badge sev-unknown">PENDING</span>
+          <span id="kpiAlertTotal" class="kpi-sub">0 alerts loaded</span>
+        </div>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Confidence &amp; Engine</span>
+        <div class="kpi-value-row">
+          <strong id="kpiConfidence" class="kpi-value">—</strong>
+          <span id="kpiEngineMeta" class="kpi-sub">Gemini 4 API</span>
+        </div>
+      </article>
+    </section>
+
+    <!-- Main Two-Column NOC Workspace -->
+    <main class="workspace-grid">
+      <!-- Left Column: Topology Graph + Chronological Timeline -->
+      <div class="left-column">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Network Topology &amp; Blast Radius</h2>
+              <p class="panel-sub" id="topologySubtitle">Synthetic dependency graph</p>
+            </div>
+            <div class="legend">
+              <span class="legend-item"><i class="swatch swatch-root"></i>Root Cause</span>
+              <span class="legend-item"><i class="swatch swatch-affected"></i>Affected</span>
+              <span class="legend-item"><i class="swatch swatch-healthy"></i>Healthy</span>
+            </div>
+          </div>
+          <div class="topology-canvas-wrap">
+            <svg id="topologySvg" viewBox="0 0 680 430" class="topology-svg" role="img" aria-label="Synthetic network topology diagram"></svg>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Alert &amp; Incident Timeline</h2>
+              <p class="panel-sub" id="timelineSubtitle">Chronological event sequence</p>
+            </div>
+            <span id="timelineModeBadge" class="mini-badge">RAW ALERTS</span>
+          </div>
+          <ol id="timelineList" class="timeline-list"></ol>
+        </section>
+      </div>
+
+      <!-- Right Column: Correlated Incident Triage & First Action -->
+      <div class="right-column">
+        <section class="panel incidents-panel">
+          <div class="panel-header">
+            <div>
+              <h2>Correlated Incidents &amp; First Action</h2>
+              <p class="panel-sub" id="triageOverviewText">Select a synthetic dataset and run Gemini 4 Triage to correlate alerts.</p>
+            </div>
+            <div class="incident-header-actions">
+              <button id="copyAllSummaryBtn" type="button" class="btn btn-secondary hidden">
+                Copy All Summaries
+              </button>
+            </div>
+          </div>
+
+          <div id="incidentFilterTabs" class="incident-tabs hidden" role="tablist" aria-label="Filter Correlated Incidents"></div>
+          <div id="incidentsContainer" class="incidents-container"></div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <span>NetTriage Local Workbench • Bound to <code>127.0.0.1</code> • Server-side Gemini 4 credentials only • Zero production connections</span>
+    </footer>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
