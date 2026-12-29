@@ -156,7 +156,14 @@ async function fetchHealth() {
       .join("");
 
     els.apiStatusPill.classList.remove("status-checking", "status-ok", "status-warn");
-    if (data.api_key_configured) {
+    if (data.offline_fixture) {
+      els.apiStatusPill.classList.add("status-warn");
+      els.apiStatusText.textContent = "OFFLINE TEST FIXTURE • NOT LIVE GEMINI";
+      els.runBtnLabel.textContent = "View Offline Test Fixture";
+      els.modelSelect.disabled = true;
+      document.querySelector(".footer span").textContent = "Hosted synthetic test fixtures • No live Gemini calls • Read-only diagnostics";
+      renderAll();
+    } else if (data.api_key_configured) {
       els.apiStatusPill.classList.add("status-ok");
       els.apiStatusText.textContent = `Gemini 4 Ready (${data.active_model})`;
     } else {
@@ -257,7 +264,7 @@ function renderKpis() {
 
   if (!tr) {
     els.kpiIncidents.textContent = "—";
-    els.kpiCompression.textContent = "Click 'Run Gemini 4 Triage'";
+    els.kpiCompression.textContent = state.health?.offline_fixture ? "View Offline Test Fixture" : "Click 'Run Gemini 4 Triage'";
     const rawDevices = [...new Set(alerts.map((a) => a.device))];
     els.kpiDevicesCount.textContent = String(rawDevices.length);
     els.kpiDevicesChips.innerHTML = rawDevices
@@ -272,7 +279,7 @@ function renderKpis() {
     els.kpiSeverity.textContent = `${peakRaw.toUpperCase()} (RAW)`;
 
     els.kpiConfidence.textContent = "—";
-    els.kpiEngineMeta.textContent = `${els.modelSelect.value || "gemini-4-neon"} ready`;
+    els.kpiEngineMeta.textContent = state.health?.offline_fixture ? "Offline fixture" : `${els.modelSelect.value || "gemini-4-neon"} ready`;
     return;
   }
 
@@ -477,8 +484,8 @@ function renderTimeline() {
     return;
   }
 
-  els.timelineModeBadge.textContent = "AI CORRELATED";
-  els.timelineSubtitle.textContent = "Causal cascade progression classified by Gemini 4";
+  els.timelineModeBadge.textContent = state.health?.offline_fixture ? "OFFLINE FIXTURE" : "AI CORRELATED";
+  els.timelineSubtitle.textContent = state.health?.offline_fixture ? "Causal timeline from validated acceptance fixture (not live AI)" : "Causal cascade progression classified by Gemini 4";
 
   const entries = [];
   for (const inc of getVisibleIncidents()) {
@@ -510,13 +517,13 @@ function renderIncidents() {
   const tr = state.triageResult;
   if (!tr) {
     els.triageOverviewText.textContent =
-      "Select a synthetic dataset (Demo A or Demo B) and click 'Run Gemini 4 Triage' to correlate alerts.";
+      state.health?.offline_fixture ? "Live Gemini quota is unavailable. Select a built-in dataset to view a validated offline test fixture." : "Select a synthetic dataset (Demo A or Demo B) and click 'Run Gemini 4 Triage' to correlate alerts.";
     els.copyAllSummaryBtn.classList.add("hidden");
     els.incidentFilterTabs.classList.add("hidden");
     els.incidentsContainer.innerHTML = `
       <div class="empty-state">
         <h3>Ready for Incident Triage</h3>
-        <p>NetTriage will send only the synthetic alerts and topology above to Gemini 4 via the backend server, validate the structured JSON response, filter all commands to safe read-only diagnostics, and surface the recommended first action.</p>
+        <p>${state.health?.offline_fixture ? "This demonstration replays hand-authored acceptance test fixtures through the real schema and safety validator. No Gemini inference is performed." : "NetTriage will send only the synthetic alerts and topology above to Gemini 4 via the backend server, validate the structured JSON response, filter all commands to safe read-only diagnostics, and surface the recommended first action."}</p>
       </div>
     `;
     return;
@@ -716,7 +723,7 @@ async function runTriage() {
 
   state.isRunning = true;
   els.runTriageBtn.disabled = true;
-  els.runBtnLabel.textContent = "Correlating with Gemini 4...";
+  els.runBtnLabel.textContent = state.health?.offline_fixture ? "Validating offline test fixture..." : "Correlating with Gemini 4...";
 
   try {
     const body = {
@@ -760,7 +767,7 @@ async function runTriage() {
   } finally {
     state.isRunning = false;
     els.runTriageBtn.disabled = false;
-    els.runBtnLabel.textContent = "Run Gemini 4 Triage";
+    els.runBtnLabel.textContent = state.health?.offline_fixture ? "View Offline Test Fixture" : "Run Gemini 4 Triage";
   }
 }
 
