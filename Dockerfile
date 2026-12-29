@@ -1,0 +1,10 @@
+FROM python:3.12-slim
+WORKDIR /app
+COPY server.py .
+COPY backend/ backend/
+COPY data/ data/
+COPY static/ static/
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=8080 NETTRIAGE_HOSTED=1
+USER 65534:65534
+EXPOSE 8080
+CMD ["python", "server.py"]
